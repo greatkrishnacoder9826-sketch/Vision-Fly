@@ -1,177 +1,279 @@
 # Vision-Fly X Paradox
 
-**Turn a thought into a video.** Type an idea, drop a photo, or send a voice note — Vision-Fly writes the script, runs it through safety checks, voices it, generates the visuals, and cuts a finished reel. Fully local, no deployment required.
+<p align="center">
+  <strong>Turn an idea into a video — with a team of AI agents.</strong>
+</p>
 
-![Python](https://img.shields.io/badge/python-3.11-blue)
-![FastAPI](https://img.shields.io/badge/backend-FastAPI-0aa76d)
-![LangGraph](https://img.shields.io/badge/agents-LangGraph-4F9D6E)
-![Status](https://img.shields.io/badge/status-local%20%2F%20in%20development-orange)
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11-blue?logo=python" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Orchestration-LangGraph-4F9D6E" alt="LangGraph">
+  <img src="https://img.shields.io/badge/Status-Development-orange" alt="In development">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License">
+</p>
+
+Vision-Fly X Paradox is a multi-agent AI video-generation project. Give it a text prompt, an image, or a voice recording. Its agents turn that input into a script, review the script with safety checks, generate narration and scene visuals, and assemble the assets into a video.
+
+> **Project status:** Under active development. Model/API availability, free-tier limits, and local hardware can affect generation.
 
 ---
 
-## What it does
+## Contents
 
-Give it a topic — as text, a photo, or a voice note — and Vision-Fly runs it through a chain of AI agents that plan, write, check, voice, illustrate, and assemble a short video, entirely on your own machine.
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Technology](#technology)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Environment variables](#environment-variables)
+- [Run the application](#run-the-application)
+- [API endpoints](#api-endpoints)
+- [Privacy and API usage](#privacy-and-api-usage)
+- [Known setup notes](#known-setup-notes)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
 
+## How it works
+
+```text
+                 TEXT / IMAGE / VOICE
+                          |
+                          v
+                    INPUT AGENT
+                          |
+                          v
+                    SCRIPT AGENT
+                          |
+                          v
+                 GENERATED VIDEO SCRIPT
+                          |
+             +------------+------------+
+             |            |            |
+             v            v            v
+          TOXICITY     COPYRIGHT     CULTURE
+             |            |            |
+             +------------+------------+
+                          |
+                          v
+                    SAFETY REVIEW
+                     /         \
+                  PASS        REWRITE
+                    \         /
+                     APPROVED
+                          |
+                +---------+---------+
+                |                   |
+                v                   v
+            VOICE AGENT         SCENE AGENT
+                |                   |
+                v                   v
+          NARRATION AUDIO       IMAGE PROMPTS
+                                    |
+                                    v
+                               IMAGE AGENT
+                                    |
+                                    v
+                              GENERATED IMAGES
+                +-------------------+
+                |
+                v
+          VIDEO ASSEMBLER
+                |
+                v
+          FINAL VIDEO (.mp4)
 ```
-                       👤 USER
-                        │
-          ┌─────────────┼─────────────┐
-          │              │              │
-        TEXT           IMAGE          VOICE
-          │              │              │
-          └─────────────┼─────────────┘
-                        ↓
-                  🧠 INPUT AGENT
-                        ↓
-                   📝 SCRIPT AGENT
-                        ↓
-                  GENERATED SCRIPT
-                        ↓
-          ┌─────────────┼─────────────┐
-          ↓              ↓              ↓
-       TOXICITY      COPYRIGHT       CULTURE
-          │              │              │
-          └─────────────┼─────────────┘
-                        ↓
-                  ⚖️  DECISION
-                   /          \
-                PASS         REWRITE
-                 ↓              │
-                 └──────←───────┘
-                        ↓
-                APPROVED SCRIPT
-                  /            \
-                 ↓              ↓
-           🎙️ VOICE AGENT   🎬 SCENE AGENT
-                 ↓              ↓
-              AUDIO        IMAGE PROMPTS
-                                 ↓
-                          🖼️ IMAGE AGENT
-                                 ↓
-                              IMAGES
-                                 ↓
-                     🎥 VIDEO ASSEMBLER
-                                 ↓
-                        FINAL VIDEO.mp4
-                                 ↓
-                        📁 LOCAL STORAGE
-                                 ↓
-                           👤 USER
-```
-
-Every agent is built to fail gracefully — if one step breaks (a model is down, a rate limit hits), the rest of the pipeline doesn't crash with it.
 
 ## Features
 
-- **Three ways in** — type a topic, upload a photo (captioned with BLIP), or drop/record a voice note (transcribed with speech-to-text)
-- **Safety net built in** — every script is checked for toxicity, copyright/IP issues, and cultural sensitivity before it's allowed through, with an automatic rewrite loop if something needs fixing
-- **Consistent visuals** — one agent plans a shared art style and recurring character descriptions across all scenes before any image is generated, so the video doesn't look like it was made by five different artists
-- **Runs on free tiers** — Groq for the LLM calls, HuggingFace's free inference API for images, no paid API required to get started
-- **A real UI, not just a script** — a dark, glassmorphic web studio with live progress tracking, a video player, and a library of everything you've generated
-- **Nothing leaves your machine** — videos are stored locally in `video_library/`, no cloud upload
+- **Multiple input modes:** Start with text, an image, or a voice recording.
+- **AI script generation:** Convert an idea into a structured script with a hook, scenes, narration, and a call to action.
+- **Safety review:** Run toxicity, copyright/IP, and cultural-sensitivity checks before continuing.
+- **Narration generation:** Generate voice segments using Sarvam AI.
+- **Scene planning:** Create scene prompts with a shared visual style for better consistency.
+- **AI image generation:** Generate scene images through the Hugging Face Inference API, with configured model fallbacks.
+- **Video assembly:** Combine generated images and narration into an MP4 video.
+- **Local video library:** Keep completed video files in the configured local storage directory.
+- **Background jobs:** Submit a generation job and check its progress through the API.
 
-## Tech stack
+## Technology
 
-| Layer | Tool |
+| Area | Technology |
 |---|---|
-| Agent orchestration | [LangGraph](https://github.com/langchain-ai/langgraph) |
-| Script / scene / safety reasoning | [Groq](https://groq.com) (`openai/gpt-oss-120b`) |
-| Image captioning (photo input) | HuggingFace BLIP |
-| Speech-to-text (voice input) | Google STT / `faster-whisper` |
+| Backend API | FastAPI, Uvicorn |
+| Agent orchestration | LangGraph |
+| LLM calls | Groq via LangChain |
+| Image captioning | Hugging Face BLIP |
+| Image generation | Hugging Face Inference API |
+| Speech-to-text | Google Speech Recognition / faster-whisper (depending on configured path) |
 | Text-to-speech | Sarvam AI |
-| Image generation | HuggingFace Inference API (FLUX.1-schnell → SDXL fallback) |
-| Video assembly | MoviePy + FFmpeg |
-| Backend | FastAPI |
-| Frontend | HTML / CSS / vanilla JS |
+| Video processing | MoviePy, FFmpeg |
+| Frontend | HTML, CSS, JavaScript |
 
 ## Project structure
 
-```
-Vision-Fly X Paradox/
-├── server.py              # FastAPI orchestrator — runs the full pipeline as a background job
-├── input_agent.py         # text / image / voice → topic
-├── script_agent.py        # topic → structured script (hook, scenes, CTA)
-├── guardrails.py          # toxicity / copyright / culture checks + PASS-REWRITE decision loop
-├── voice_agent.py         # script → narration audio (Sarvam TTS)
-├── scene_agent.py         # script → consistent, image-generation-ready prompts
-├── image_agent.py         # prompts → images (HuggingFace, free tier)
-├── video_assembler.py     # images + audio → final .mp4, saved locally
-├── static/
+The backend currently expects the frontend assets inside a `static/` directory.
+
+```text
+Vision-Fly/
+├── server.py
+├── input_agent.py
+├── script_agent_c.py
+├── guardrails.py
+├── voice_agent.py
+├── scene_agent.py
+├── image_agent.py
+├── video_assembler.py
+├── input_agent_api.py
+├── frontend_request.js
+├── requirements.txt
+├── static/                 # required by server.py; move frontend files here
 │   ├── index.html
 │   ├── style.css
 │   └── script.js
-├── video_library/         # generated videos + library.json (auto-created, gitignored)
-├── .env                   # API keys (not committed)
+├── video_library/          # created automatically; generated videos
 └── README.md
 ```
 
+Some development notebooks are also included in the repository. The `video_library/` directory is created when the application runs; generated media should not be committed.
+
 ## Getting started
 
-### 1. Clone and set up a virtual environment
+### Prerequisites
+
+- Python 3.11 recommended
+- Git
+- API credentials for the providers used by the agents
+- Internet access for external model/API requests
+
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/vision-fly-x-paradox.git
-cd vision-fly-x-paradox
-python -m venv venv
-venv\Scripts\activate        # Windows
-# source venv/bin/activate   # macOS/Linux
+git clone https://github.com/greatkrishnacoder9826-sketch/Vision-Fly.git
+cd Vision-Fly
 ```
 
-### 2. Install dependencies
+### 2. Create and activate a virtual environment
+
+**Windows PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks activation, you can use Command Prompt instead:
+
+```bat
+.venv\Scripts\activate.bat
+```
+
+**macOS / Linux**
 
 ```bash
-pip install fastapi uvicorn python-multipart python-dotenv langgraph langchain-groq \
-            huggingface_hub transformers pillow torch SpeechRecognition pydub \
-            faster-whisper moviepy imageio-ffmpeg mutagen
+python3.11 -m venv .venv
+source .venv/bin/activate
 ```
 
-> `imageio-ffmpeg` bundles its own FFmpeg binary, so you don't need to install FFmpeg system-wide.
+### 3. Install dependencies
 
-### 3. Add your API keys
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-Create a `.env` file in the project root:
+The current `requirements.txt` should be checked against the imports used by the agents before treating this as a complete installation. In particular, the codebase also imports LangGraph, LangChain's Groq integration, Sarvam AI, and other optional/model-specific packages. If installation reports a missing module, install the corresponding package and add it to `requirements.txt` so the setup remains reproducible.
+
+### 4. Configure environment variables
+
+Create a `.env` file in the project root. Add the credentials required by the providers you have configured:
 
 ```env
-GROQ_API_KEY=your_groq_key
+GROQ_API_KEY=your_groq_api_key
 HF_TOKEN=your_huggingface_token
-SARVAM_API_KEY=your_sarvam_key
+SARVAM_API_KEY=your_sarvam_api_key
+
+# Optional model/configuration overrides
+GROQ_MODEL=openai/gpt-oss-120b
+GUARDRAIL_MODEL=openai/gpt-oss-120b
+SCENE_MODEL=openai/gpt-oss-120b
+SARVAM_VOICE_ID=shubh
+SARVAM_MODEL=bulbul:v3
 ```
 
-All three have free tiers — this project was built to run without a paid API key.
+Do not commit your `.env` file or expose API keys in screenshots, notebooks, logs, or source code. Keep `.env` in `.gitignore`.
 
-### 4. Run it
+### 5. Check the frontend folder
+
+`server.py` loads the frontend from a directory named `static`. Make sure the repository contains:
+
+```text
+static/index.html
+static/style.css
+static/script.js
+```
+
+If those files are currently in the repository root, move them into a `static/` folder before starting the server, or update `server.py` to point to their actual location.
+
+### 6. Start the server
 
 ```bash
-uvicorn server:app --reload --port 8000
+uvicorn server:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open **http://localhost:8000** — the studio UI loads there.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
 
-## How a video gets made
+The interactive API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
-1. **Input Agent** turns whatever you gave it (text, a photo, a voice note) into a single clean topic string.
-2. **Script Agent** expands that topic into a full script: a hook, several scenes with narration + visual description, and a closing call-to-action.
-3. **Guardrails** run three checks in parallel — toxicity, copyright/IP, cultural sensitivity — and either pass the script through or send it back for a rewrite (up to 2 attempts before it's flagged for manual review).
-4. **Voice Agent** and **Scene Agent** run in parallel: one turns the script into narration audio, the other turns each scene into a style-consistent image prompt.
-5. **Image Agent** generates one image per scene from those prompts.
-6. **Video Assembler** stitches images and audio together, matching each scene's image to its exact narration length, and saves the final `.mp4` locally.
+## API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/generate` | Submit a video-generation job |
+| `GET` | `/api/status/{job_id}` | Check the status and progress of a job |
+| `GET` | `/api/videos` | List generated videos |
+| `GET` | `/health` | Check whether the API is responding |
+
+The generation endpoint accepts multipart form data. Its input mode can be `text`, `image`, or `voice`. The backend also accepts options such as duration, language, tone, and aspect ratio.
+
+## Privacy and API usage
+
+Generated video files are stored locally by default in `video_library/`. However, this project uses external services for tasks such as LLM inference, speech generation, and image generation. Inputs sent to those providers may leave your machine and are subject to their respective privacy policies and terms.
+
+Do not describe the application as fully offline or as keeping all input data on-device unless the external provider calls have been removed or replaced with local models.
+
+## Known setup notes
+
+- The backend expects a `static/` directory; confirm that the frontend files are placed there.
+- Keep `requirements.txt` synchronized with the packages imported by the Python modules.
+- Some model providers impose rate limits, queue times, or usage restrictions.
+- Image and speech models may require additional downloads or system resources.
+- The in-memory job queue is reset when the server restarts. Completed video files in local storage are separate from that job state.
 
 ## Roadmap
 
-Things planned but not yet built:
+- [ ] Make dependency installation reproducible from `requirements.txt`.
+- [ ] Add clearer setup validation for missing API keys and provider configuration.
+- [ ] Improve job persistence so active job history can survive server restarts.
+- [ ] Add configurable voice, language, narration speed, and style options.
+- [ ] Add more transitions and background-audio controls.
+- [ ] Add automated tests for agents and API endpoints.
 
-- [ ] User accounts + a MySQL layer to track who generated what (files stay on disk; only paths get stored in SQL)
-- [ ] Text-cleaning pass on the generated script before it reaches the Voice Agent
-- [ ] Configurable voice settings — gender, language, speed, style
-- [ ] More video transitions — zoom-out, fade, blur, and a dedicated background/ambience agent
+## Contributing
+
+Contributions, bug reports, and suggestions are welcome.
+
+1. Fork the repository.
+2. Create a feature branch: `git checkout -b feature/your-feature`.
+3. Commit your changes with a clear message.
+4. Push the branch and open a Pull Request describing the change.
+
+Please avoid committing API keys, generated media, virtual environments, or large model files.
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Author
 
-Built by **Krishna**.
-
-<img width="1796" height="802" alt="image" src="https://github.com/user-attachments/assets/50014e68-7ae2-41e2-843a-531d273278b9" />
+**Krishna** — [GitHub](https://github.com/greatkrishnacoder9826-sketch)
